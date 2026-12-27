@@ -5,8 +5,11 @@ import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, categorize, learn } from './core
 import { markDuplicates, toPayload } from './core/smartFinance.js';
 import { extract } from './extract/index.js';
 
+// Modo de teste (artifact): mesma leitura, mas sem nenhuma ligação com o Smart Finance.
+const SANDBOX = import.meta.env.MODE === 'artifact';
+const EXAMPLES = ['fatura-cartao.pdf', 'extrato-banco.pdf', 'recibo-mercado-foto.jpg', 'recibo-foto-ruim.jpg'];
 const LEARNED = 'importador:categorias';
-const learned = ref(JSON.parse(localStorage.getItem(LEARNED) || '{}'));
+const learned = ref(readLearned());
 const docs = ref([]);
 const currentId = ref(null);
 const doc = computed(() => docs.value.find((d) => d.id === currentId.value));
@@ -17,6 +20,16 @@ let nextId = 1;
 let queue = Promise.resolve();
 
 const money = (n, cur) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: cur }).format(n);
+
+function readLearned() {
+  try { return JSON.parse(localStorage.getItem(LEARNED)) || {}; } catch { return {}; }
+}
+
+async function openExample(name) {
+  const blob = await (await fetch(new URL(`samples/${name}`, document.baseURI))).blob();
+  addFiles([new File([blob], name, { type: name.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg' })]);
+  currentId.value = docs.value.at(-1).id;
+}
 
 function addFiles(files) {
   for (const file of files) {
@@ -50,6 +63,7 @@ async function run(d, options) {
 }
 
 async function fetchExisting() {
+  if (SANDBOX) return null;
   try {
     const [expenses, incomes] = await Promise.all(['/api/expenses', '/api/incomes'].map(async (u) => {
       const r = await fetch(u, { headers: { Accept: 'application/json' } });
@@ -85,19 +99,31 @@ function changeKind(t) {
 }
 function remember(t) {
   learned.value = learn(learned.value, t);
-  localStorage.setItem(LEARNED, JSON.stringify(learned.value));
+  try { localStorage.setItem(LEARNED, JSON.stringify(learned.value)); } catch { /* vale só nesta sessão */ }
 }
 
 const payloads = () => selected.value.map((t) => ({ t, ...toPayload(t, doc.value.result.currency, eurRate.value) }));
 
+const asJson = () => JSON.stringify(payloads().map(({ endpoint, body }) => ({ endpoint, ...body })), null, 2);
+
+async function copyJson() {
+  doc.value.failed = false;
+  try {
+    await navigator.clipboard.writeText(asJson());
+    doc.value.message = 'JSON copiado.';
+  } catch {
+    Object.assign(doc.value, { failed: true, message: 'O navegador não permitiu copiar.' });
+  }
+}
+
 function download() {
-  const data = payloads().map(({ endpoint, body }) => ({ endpoint, ...body }));
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([asJson()], { type: 'application/json' }));
   Object.assign(document.createElement('a'), { href: url, download: 'importacao.json' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function send() {
+  if (SANDBOX) return;
   const d = doc.value;
   d.sending = true;
   d.message = '';
@@ -130,11 +156,17 @@ async function send() {
     <p>Fatura, extrato ou recibo, em PDF ou foto. A leitura acontece neste navegador e nenhum documento sai do aparelho.</p>
   </header>
 
+  <p v-if="SANDBOX" class="banner ok">Modo de teste: esta página não tem ligação com o Smart Finance e não grava lançamentos.</p>
+
   <label class="drop" :class="{ dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false"
     @drop.prevent="dragging = false; addFiles($event.dataTransfer.files)">
     <input type="file" multiple accept="application/pdf,image/*" @change="addFiles($event.target.files); $event.target.value = ''" />
     <strong>Escolher arquivos</strong><span>ou arraste para cá</span>
   </label>
+
+  <p v-if="SANDBOX" class="examples">Exemplos fictícios:
+    <button v-for="e in EXAMPLES" :key="e" @click="openExample(e)">{{ e }}</button>
+  </p>
 
   <nav v-if="docs.length" aria-label="Documentos">
     <button v-for="d in docs" :key="d.id" :class="{ active: d.id === currentId }" @click="currentId = d.id">
@@ -210,12 +242,13 @@ async function send() {
           <span>Despesas {{ money(totals.expense, doc.result.currency) }}</span>
           <span v-if="totals.income">Receitas {{ money(totals.income, doc.result.currency) }}</span>
         </div>
-        <button :disabled="!selected.length || invalid" @click="download">Baixar JSON</button>
-        <button class="primary" :disabled="!selected.length || invalid || needsRate || doc.sending || !doc.apiOnline" @click="send">
+        <button v-if="SANDBOX" class="primary" :disabled="!selected.length || invalid" @click="copyJson">Copiar JSON</button>
+        <button v-else :disabled="!selected.length || invalid" @click="download">Baixar JSON</button>
+        <button v-if="!SANDBOX" class="primary" :disabled="!selected.length || invalid || needsRate || doc.sending || !doc.apiOnline" @click="send">
           {{ doc.sending ? 'Enviando…' : 'Gravar no Smart Finance' }}
         </button>
-        <p v-if="!doc.apiOnline" class="hint">Smart Finance não está respondendo. Inicie-o e importe o arquivo de novo para gravar e conferir duplicados.</p>
-        <p v-else-if="needsRate" class="hint">Informe a cotação do euro para gravar valores em reais.</p>
+        <p v-if="!SANDBOX && !doc.apiOnline" class="hint">Smart Finance não está respondendo. Inicie-o e importe o arquivo de novo para gravar e conferir duplicados.</p>
+        <p v-else-if="needsRate" class="hint">Informe a cotação do euro para converter os valores em reais.</p>
         <p v-if="doc.message" class="hint" :class="{ bad: doc.failed }" role="status">{{ doc.message }}</p>
       </footer>
     </section>

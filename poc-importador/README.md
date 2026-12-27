@@ -17,6 +17,8 @@ Para gravar, deixe o Smart Finance em http://localhost:8000 ou aponte outro ende
 
 Testes do núcleo: `npm test`.
 
+`npm run artifact` gera em `dist-artifact/` uma versão só de teste, sem ligação com o Smart Finance.
+
 ## Como funciona
 
 1. **Extração** (`src/extract`): PDF com texto usa pdf.js. Foto ou PDF escaneado passa por limpeza

@@ -4,3 +4,4 @@ public/ocr
 public/pdf
 # documentos reais NUNCA vão para o git
 privado/
+dist-artifact

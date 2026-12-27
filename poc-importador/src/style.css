@@ -1,4 +1,4 @@
-:root { --ink:#1b2733; --soft:#5b6b7a; --line:#dbe2e8; --bg:#f4f6f8; --card:#fff; --blue:#1d5fd1; --ok:#17693f; --okbg:#e3f4ea; --warn:#7a4d00; --warnbg:#fff2d6; --bad:#a32020; --badbg:#fde8e8; }
+:root { color-scheme:light; --ink:#1b2733; --soft:#5b6b7a; --line:#dbe2e8; --bg:#f4f6f8; --card:#fff; --blue:#1d5fd1; --ok:#17693f; --okbg:#e3f4ea; --warn:#7a4d00; --warnbg:#fff2d6; --bad:#a32020; --badbg:#fde8e8; }
 * { box-sizing:border-box }
 body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui,sans-serif }
 #app { max-width:1440px; margin:0 auto; padding:24px 20px 48px }
@@ -13,6 +13,8 @@ button:disabled { opacity:.45; cursor:not-allowed }
 .drop strong { color:var(--blue) } .drop span { color:var(--soft) }
 .drop.dragging,.drop:focus-within { border-color:var(--blue); background:#eef4ff }
 .drop input,.sr { position:absolute; opacity:0; width:1px; height:1px; overflow:hidden }
+header + .banner { margin-top:0 }
+.examples { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0; color:var(--soft); font-size:14px }
 nav { display:flex; gap:8px; margin:16px 0; overflow-x:auto }
 nav button { display:grid; text-align:left; flex:none; max-width:260px }
 nav b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600 }
@@ -29,14 +31,14 @@ main { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:16px; align-
 .banner { margin:14px 0; padding:10px 12px; border-radius:8px }
 .banner.ok { background:var(--okbg); color:var(--ok) } .banner.warn { background:var(--warnbg); color:var(--warn) } .banner.bad { background:var(--badbg) }
 .table { overflow-x:auto }
-table { width:100%; min-width:700px; border-collapse:collapse }
+table { width:100%; min-width:790px; border-collapse:collapse }
 th { text-align:left; font-size:13px; font-weight:600; color:var(--soft); padding:6px }
 td { border-top:1px solid var(--line); padding:6px; vertical-align:top }
 .num,.num input { text-align:right; font-variant-numeric:tabular-nums }
 td input:not([type=checkbox]),td select { width:100%; border:1px solid transparent; background:none; border-radius:6px; padding:4px }
 td input:hover,td select:hover { border-color:var(--line) }
 td input[type=checkbox] { margin-top:9px; width:16px; height:16px }
-td:nth-child(4) { min-width:118px } td.num { width:112px } td.desc { min-width:240px }
+td:nth-child(4) { min-width:118px } td:nth-child(5) { min-width:158px } td.num { width:112px } td.desc { min-width:240px }
 tr.off > td:not(:first-child) input,tr.off select { color:var(--soft) }
 tr.off .num input { text-decoration:line-through }
 .tag { display:inline-block; margin:0 4px 3px; padding:1px 7px; border-radius:6px; background:#e8edf1; color:#40505e; font-size:12px }

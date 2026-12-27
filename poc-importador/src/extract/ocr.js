@@ -2,16 +2,34 @@ import { createWorker, PSM } from 'tesseract.js';
 import { itemsToLines } from '../core/lines.js';
 import { prepare } from './preprocess.js';
 
+const base = new URL('ocr/', document.baseURI).href;
 let worker;
 let onProgress = () => {};
 
-const getWorker = () => (worker ??= createWorker(['por', 'eng'], 1, {
-  workerPath: '/ocr/worker.min.js',
-  corePath: '/ocr',
-  langPath: '/ocr/lang',
-  workerBlobURL: false,
-  logger: (m) => m.status === 'recognizing text' && onProgress(m.progress),
-}).then(async (w) => {
+// No artifact só tipos de arquivo web são servidos, então os idiomas vão como módulos JS.
+async function languages() {
+  if (import.meta.env.MODE !== 'artifact') return ['por', 'eng'];
+  return Promise.all(['por', 'eng'].map(async (code) => {
+    const { default: b64 } = await import(/* @vite-ignore */ `${base}lang/${code}.js`);
+    return { code, data: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) };
+  }));
+}
+
+const start = async () => {
+  const langs = await languages();
+  return new Promise((resolve, reject) => {
+    createWorker(langs, 1, {
+      workerPath: `${base}worker.min.js`,
+      corePath: base,
+      langPath: `${base}lang`,
+      workerBlobURL: false,
+      logger: (m) => m.status === 'recognizing text' && onProgress(m.progress),
+      errorHandler: (e) => reject(new Error(`O OCR não carregou (${e}).`)), // sem isto a tela esperaria para sempre
+    }).then(resolve, reject);
+  });
+};
+
+const getWorker = () => (worker ??= start().then(async (w) => {
   await w.setParameters({
     tessedit_pageseg_mode: PSM.SINGLE_BLOCK, // mantém descrição e preço na mesma linha
     preserve_interword_spaces: '1',

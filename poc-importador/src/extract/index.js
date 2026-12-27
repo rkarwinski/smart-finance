@@ -3,6 +3,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { itemsToLines } from '../core/lines.js';
 import { ocr } from './ocr.js';
 
+const base = new URL('pdf/', document.baseURI).href;
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 /**
@@ -29,7 +30,7 @@ async function fromImage(file, onStatus) {
 async function fromPdf(file, onStatus, askPassword) {
   const task = pdfjs.getDocument({
     data: await file.arrayBuffer(),
-    cMapUrl: '/pdf/cmaps/', standardFontDataUrl: '/pdf/standard_fonts/', wasmUrl: '/pdf/wasm/',
+    cMapUrl: `${base}cmaps/`, standardFontDataUrl: `${base}standard_fonts/`, wasmUrl: `${base}wasm/`,
   });
   task.onPassword = async (reply, reason) => {
     const password = await askPassword(reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD);

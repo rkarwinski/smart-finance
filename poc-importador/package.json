@@ -8,6 +8,7 @@
     "assets": "node scripts/copy-assets.mjs",
     "dev": "npm run assets && vite",
     "build": "npm run assets && vite build",
+    "artifact": "npm run assets && vite build --mode artifact && node scripts/pack-artifact.mjs",
     "preview": "vite preview",
     "test": "node --test test/*.test.js"
   },
