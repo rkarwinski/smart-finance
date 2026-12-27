@@ -26,6 +26,8 @@ export function detectType(lines) {
 
 /** Data de referência para completar "05/12" sem ano: vencimento, ou a mais recente do documento. */
 function referenceDate(lines, today) {
+  const due = lines.find((l) => /VENCIMENTO|\bVENCE\b|DUE DATE/.test(normalize(l.text)) && fullDates(l.text).length);
+  if (due) return toIso(fullDates(due.text)[0]);
   const isos = lines.flatMap((l) => fullDates(l.text).map(toIso))
     .filter((iso) => diffDays(iso, today) < 60); // ignora validade de contrato etc.
   return isos.sort().at(-1) || today;

@@ -5,8 +5,9 @@ import { toRecords } from './records.js';
 
 const TOTAL = /TOTAL (DA|DESTA|DE SUA) FATURA|TOTAL A PAGAR|VALOR (TOTAL )?(DA|DESTA) FATURA|TOTAL AMOUNT DUE|NEW BALANCE|STATEMENT BALANCE|AMOUNT DUE/;
 const PAYMENT = /^(PAGAMENTO|PAGTO|PGTO)\b|PAYMENT (RECEIVED|THANK)|^PAYMENT\b/;
-const FUTURE = /PROXIMAS? FATURAS?|FATURAS? FUTURAS?|PARCELAS FUTURAS|FUTURE INSTAL/;
-const CURRENT = /LANCAMENTOS|TRANSACOES|DESPESAS|COMPRAS NACIONAIS|COMPRAS INTERNACIONAIS|TRANSACTIONS/;
+// Só títulos (a célula inteira): "...será lançada na próxima fatura com juros" é texto corrido.
+const FUTURE = /^((COMPRAS|DESPESAS|LANCAMENTOS)( PARCELAD[AO]S)?\W*)?((PARA )?(AS )?PROXIMAS? FATURAS?|FATURAS? FUTURAS?|PARCELAS FUTURAS|FUTUR[OA]S|FUTURE INSTALL?MENTS?)\W*$/;
+const CURRENT = /LANCAMENTOS|MOVIMENTACOES|DETALHES D|TRANSACOES|DESPESAS|COMPRAS NACIONAIS|COMPRAS INTERNACIONAIS|TRANSACTIONS/;
 const INSTALLMENT = /(?:PARC(?:ELA)?\.?\s*)?\(?\b(\d{1,2})\s*(?:\/|DE)\s*(\d{1,2})\b\)?/i;
 
 export function parseCard(lines, ref) {
@@ -17,8 +18,9 @@ export function parseCard(lines, ref) {
 
   records.forEach((r, i) => {
     const text = normalize(r.desc);
+    const isFuture = r.line.cells.some((c) => FUTURE.test(normalize(c.text)));
     if (r.heading) {
-      if (FUTURE.test(text)) future = true;
+      if (isFuture) future = true;
       else if (CURRENT.test(text)) future = false;
       // rótulo numa linha e valor na de baixo
       else if (TOTAL.test(text) && total == null) {
@@ -30,7 +32,7 @@ export function parseCard(lines, ref) {
     const amount = r.amounts.at(-1);
     if (!r.ownDate) {
       if (TOTAL.test(text)) total ??= signed(r.amounts[0]);
-      if (FUTURE.test(text)) future = true;
+      if (isFuture) future = true;
       return;
     }
     if (future || TOTAL.test(text) || /^(SUB)?TOTAL|SALDO ANTERIOR/.test(text)) return;

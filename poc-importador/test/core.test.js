@@ -210,3 +210,27 @@ test('duplicados: recibo dividido casa com o valor do cartão no extrato, nos do
   assert.deepEqual(markDuplicates(receipt, 'EUR', has({ amount: '3.67' })).map((t) => t.duplicate), [true, true]);
   assert.equal(markDuplicates([bank], 'EUR', has({ amount: '6.97', note: receipt[0].note }))[0].duplicate, true);
 });
+
+test('fatura: texto sobre "próxima fatura" não esconde as compras', () => {
+  const r = read(`
+Essa é sua fatura de novembro
+Total a pagar  Vence em  Limite total
+R$ 150,00  04/12/2026  R$ 9.000,00
+Pagando o valor mínimo, a diferença será
+lançada na próxima fatura com o acréscimo de juros
+no valor de R$ 6,76.
+Vencimento: 04/12/2026
+Movimentações na fatura
+04/11  Pagamento da fatura de novembro/2026  R$ 80,00
+Cartão Visa
+Data  Movimentações  Valor em R$
+19/10  LOJA A  Parcela 2 de 2  R$ 100,00
+30/10  XYZ*SPOTIFY  R$ 50,00
+Total  R$ 150,00
+Próximo fechamento  29/12/2026
+Lançamentos futuros  Você fica em atraso se não
+Compras parceladas  R$ 0,00`);
+  assert.ok(r.check.ok);
+  assert.deepEqual(brief(r).filter((_, i) => r.transactions[i].selected),
+    [['2026-10-30', -50, 'XYZ*SPOTIFY'], ['2026-11-19', -100, 'LOJA A']]);
+});
