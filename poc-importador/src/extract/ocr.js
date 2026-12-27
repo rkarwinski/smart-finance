@@ -49,7 +49,9 @@ export async function ocr(source, page, progress) {
   if (good.length < 5 || good.length < words.length * 0.4) {
     throw new Error('Não consegui ler esta foto com segurança. Tire outra mais de perto, com boa luz e o papel reto.');
   }
-  return itemsToLines(words.filter((x) => x.confidence >= 30).map(({ text, bbox, confidence }) => ({
+  // Descarta sujeira, mas nunca um valor: ele fica e a conferência da soma decide.
+  const keep = (x) => x.confidence >= (x.text.length > 2 ? 15 : 50) || /\d[.,]\d{2}/.test(x.text);
+  return itemsToLines(words.filter(keep).map(({ text, bbox, confidence }) => ({
     text, x0: bbox.x0, x1: bbox.x1, y: (bbox.y0 + bbox.y1) / 2, h: bbox.y1 - bbox.y0, conf: confidence,
   })), page);
 }

@@ -50,13 +50,14 @@ export function analyze(lines, { type, currency, learned = {}, today = localToda
     const place = t.desc;
     let { category, source } = categorize(t.kind, `${t.desc}`, learned);
     if (source === 'none' && t.detail) ({ category, source } = categorize(t.kind, t.detail, learned));
-    if (source === 'none' && type === 'receipt' && t.items?.length >= 3) category = 'supermarket';
+    if (source === 'none' && type === 'receipt' && (t.linked || t.items?.length >= 3)) category = 'supermarket';
     const warnings = [...t.warnings];
     if (t.conf < LOW_CONF) warnings.push('valor lido com baixa confiança: confira');
     return {
       id, kind: t.kind, date: t.date, title: t.desc, place, category, categorySource: source,
       amount: t.amount, note: [t.detail, ...(t.notes || [])].filter(Boolean).join('; '),
       warnings, skipReason: t.skip, selected: !t.skip, duplicate: false,
+      cardAmount: t.cardAmount ?? null, linked: !!t.linked,
     };
   });
   const check = result.check && { ...result.check, ok: same(result.check.expected, result.check.found) };

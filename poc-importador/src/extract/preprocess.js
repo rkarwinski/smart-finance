@@ -1,5 +1,5 @@
 // Limpeza de foto antes do OCR: tira sombra, apaga textura de fundo e endireita o papel.
-const TARGET_WIDTH = 1700;
+const TARGET_WIDTH = 2100;
 const MAX_PIXELS = 8e6;
 
 function toCanvas(w, h) {
@@ -79,9 +79,8 @@ export function prepare(source) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, w, h);
   ctx.imageSmoothingQuality = 'high';
-  ctx.filter = `blur(${Math.max(0.6, scale * 0.8)}px)`; // reduz ruído do sensor/ampliação
+  // Sem desfoque: ele fecha o traço do zero cortado e o OCR lê 9.
   ctx.drawImage(source, 0, 0, w, h);
-  ctx.filter = 'none';
 
   const data = ctx.getImageData(0, 0, w, h);
   const gray = new Uint8Array(w * h);

@@ -172,3 +172,41 @@ test('payload segue as regras do ExpenseController/IncomeController', () => {
   });
   assert.equal(toPayload({ ...t, kind: 'income' }, 'EUR').endpoint, '/api/incomes');
 });
+
+const SPLIT = `
+EXAMPLE STORE LIMITED
+26 Dec 2026
+RICE CAKE  1.75 A
+Price change  -0.06
+Discount Coupon  -0.18
+PENNE  0.99 A
+CHEESE  1.49 x  3  4.47 A
+Total  6.97
+Deposit Refund  2.50
+Deposit Refund  0.80
+Credit Card  3.67`;
+
+test('recibo: price change, cupom e parte paga com devolução de garrafas', () => {
+  const r = read(SPLIT);
+  assert.ok(r.check.ok);
+  assert.deepEqual(brief(r).map((x) => x[1]), [-6.97, 3.3]);
+  assert.equal(r.transactions[0].cardAmount, 3.67);
+  assert.match(r.transactions[0].note, /^Pago no cartão: 3\.67; RICE CAKE 1\.75/);
+  assert.deepEqual(r.transactions.map((t) => t.category), ['supermarket', 'supermarket']);
+});
+
+test('recibo: zero cortado lido como 9 é corrigido só quando há uma única explicação', () => {
+  const r = read(SPLIT.replace('0.99', '9.99'));
+  assert.ok(r.check.ok);
+  assert.match(r.transactions[0].warnings.join(), /PENNE: li 9\.99, corrigi para 0\.99/);
+  const ambiguous = read(SPLIT.replace('0.99', '9.99').replace('Total', 'OTHER  9.10\nTotal').replace('6.97', '16.07'));
+  assert.equal(ambiguous.check.ok, false);
+});
+
+test('duplicados: recibo dividido casa com o valor do cartão no extrato, nos dois sentidos', () => {
+  const receipt = read(SPLIT).transactions;
+  const bank = { kind: 'expense', date: '2026-12-26', amount: 3.67, selected: true };
+  const has = (e) => ({ expenses: [{ date: '2026-12-26', currency: 'EUR', ...e }], incomes: [] });
+  assert.deepEqual(markDuplicates(receipt, 'EUR', has({ amount: '3.67' })).map((t) => t.duplicate), [true, true]);
+  assert.equal(markDuplicates([bank], 'EUR', has({ amount: '6.97', note: receipt[0].note }))[0].duplicate, true);
+});

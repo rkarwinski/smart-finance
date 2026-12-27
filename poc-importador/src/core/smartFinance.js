@@ -9,6 +9,9 @@ export function toPayload(tx, currency, eurRate) {
     : { endpoint: '/api/expenses', body: { ...base, title: tx.title.slice(0, 255), place: tx.place.slice(0, 255), note: tx.note || null } };
 }
 
+// Recibo pago só em parte no cartão: o extrato mostra o valor do cartão, não o total.
+const cardNote = (note) => Number(String(note || '').match(/Pago no cartão: (\d+\.\d{2})/)?.[1]);
+
 /**
  * Marca o que já existe no sistema (mesma data, valor e moeda). Cada registro existente
  * "consome" só uma transação: duas passagens de ônibus iguais no dia não viram duplicata.
@@ -18,10 +21,17 @@ export function markDuplicates(transactions, currency, existing) {
     expense: existing.expenses.filter((e) => e.currency === currency),
     income: existing.incomes.filter((e) => e.currency === currency),
   };
+  let previous = false;
   return transactions.map((t) => {
-    const i = pool[t.kind].findIndex((e) => String(e.date).slice(0, 10) === t.date && same(Number(e.amount), t.amount));
-    if (i < 0) return { ...t, duplicate: false };
-    pool[t.kind].splice(i, 1);
-    return { ...t, duplicate: true, selected: false };
+    if (!t.linked) { // linha ligada (devolução) segue o destino do recibo dela
+      const matches = (e) => {
+        const amount = Number(e.amount);
+        return same(amount, t.amount) || same(cardNote(e.note), t.amount) || (t.cardAmount && same(amount, t.cardAmount));
+      };
+      const i = pool[t.kind].findIndex((e) => String(e.date).slice(0, 10) === t.date && matches(e));
+      if (i >= 0) pool[t.kind].splice(i, 1);
+      previous = i >= 0;
+    }
+    return previous ? { ...t, duplicate: true, selected: false } : { ...t, duplicate: false };
   });
 }
